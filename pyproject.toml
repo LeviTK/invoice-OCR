@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ocr-rename"
-version = "3.6.3"
-description = "Scan a folder of ticket images and rename them by detected code"
+name = "invoice-qr-scanner"
+version = "0.1.0"
+description = "Scan local invoice images, decode invoice QR codes, and export CSV results"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -16,13 +16,9 @@ dependencies = [
   "zxing-cpp",
 ]
 
-[project.optional-dependencies]
-build = [
-  "pyinstaller>=6,<7",
-]
-
 [project.scripts]
-ocr-rename = "src.__main__:main"
+invoice-qr-scanner = "src.__main__:main"
+invoice-qr = "src.__main__:main"
 
 [tool.setuptools]
 packages = ["src"]

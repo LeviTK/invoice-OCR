@@ -1,246 +1,154 @@
-# OCR Rename
+# Invoice QR Scanner
 
-当前主交付形态是：
+批量识别本地发票图片中的二维码，并在发票图片所在文件夹生成 CSV 结果文件。
 
-- `Mac + Windows` 双平台离线包
-- `Windows EXE` 免 Python 打包链
+当前项目已经收缩为单一功能：
 
-- 默认输入目录：`input/`
-- Windows 启动脚本：`start.bat`
-- macOS 启动脚本：`start.command`
-- 运行本体：`src/` + `tessdata/` + 平台对应 `wheels/`
+```text
+发票图片目录
+  ↓
+识别每张图片中的二维码
+  ↓
+解析发票字段
+  ↓
+生成 invoice_results.csv
+```
 
-项目维护和结构说明见 [项目指南.md](/Users/linghunzhishouzhimiehun/Downloads/005-TS-R/003_HD/项目指南.md)。
-
-工具会扫描指定目录中的图片，识别条形码/二维码里的单号，并将图片原地重命名为 `{码值}.jpg`。
+程序不会重命名、移动或删除原始图片。
 
 ## 当前功能
 
-- 扫描一个图片目录
-- 识别条形码和二维码中的纯数字单号
-- 识别成功后原地重命名
-- 支持 `--dry-run` 预览，不实际改名
-- 保留两轮识别策略：快扫 + 深扫 + OCR 兜底
+- 扫描一个本地发票图片目录
+- 识别图片里的二维码
+- 解析常见增值税发票二维码字段
+- 支持新版电子发票/数电票中“发票代码、校验码为空”的二维码格式
+- 在图片目录生成 CSV 文件
+- 识别失败、图片损坏、二维码格式未知时，CSV 保留图片文件名，其余字段留空
+- 支持命令行传目录，也支持无参数交互输入目录
 
-## 已删除的旧功能
-
-- 配对命名
-- 批量换号
-- EXIF 方向烧录
-- 递归扫描
-- 扫描日志
-- 移动归档
-
-## 便携包使用
-
-目录结构：
+## 支持的图片格式
 
 ```text
-OCR-Rename/
-├── input/
-├── start.bat
-├── start.command
-├── setup.bat
-├── setup.command
-├── run.bat
-├── run.command
-├── src/
-├── tessdata/
-├── wheels/
-└── 其他程序文件
+.jpg
+.jpeg
+.png
+.webp
+.bmp
+.tif
+.tiff
 ```
 
-使用方式：
+当前只扫描指定目录下的图片文件，不递归扫描子目录。
 
-1. 把图片放进 `input/`
-2. Windows 双击 `start.bat`
-3. macOS 双击 `start.command`
-4. 第一次运行会自动创建本地环境
-5. 处理完成后回到 `input/` 查看结果
+## 使用方式
+
+普通用户推荐：
+
+- Windows：把发票图片放入 `01_invoice/`，双击 `start.bat`
+- macOS：把发票图片放入 `01_invoice/`，双击 `start.command`
+
+首次启动会自动创建本地 `.venv/` 并安装依赖。
 
 命令行方式：
 
-Windows:
-
-```bat
-start.bat
-```
-
-macOS:
+默认扫描项目内 `01_invoice/`：
 
 ```bash
-./start.command
+python -m src scan
 ```
-
-不要在 Windows `cmd` 里写 `./start.bat`，那是 Unix shell 写法。
-
-## 为什么不直接打包一个通用 venv
-
-不直接这样做，原因有两个：
-
-- `venv` 是平台相关的，Mac 和 Windows 不能共用
-- `venv` 往往和创建时的绝对路径绑定，直接打包后换目录解压，容易失效
-
-所以当前方案不是“塞一个通用 venv”，而是：
-
-- `Windows`：带离线 `wheels/` 的自举包
-- `macOS`：带离线 `wheels/` 的自举包
-
-这样仍然是“包内自带运行依赖”，但比直接搬运一个通用 venv 更稳。
-
-## Release 构建
-
-执行下面的命令会生成带版本号的 `windows` 和 `macos` 两种离线包：
-
-```bash
-.venv/bin/python Release/build_portable.py
-```
-
-构建结果位于：
-
-```text
-Release/dist/OCR-Rename-windows-portable-v<version>/
-Release/dist/OCR-Rename-windows-portable-v<version>.zip
-Release/dist/OCR-Rename-macos-portable-v<version>/
-Release/dist/OCR-Rename-macos-portable-v<version>.zip
-```
-
-## Windows EXE 构建
-
-如果你要生成“用户机器无需安装 Python”的 Windows EXE，请在 Windows 上执行：
-
-```bat
-py -3.10 -m pip install -e .[build]
-Release\build_windows_exe.bat
-```
-
-输出位置：
-
-```text
-Release/dist/OCR-Rename-windows-exe-v<version>/
-Release/dist/OCR-Rename-windows-exe-v<version>.zip
-```
-
-说明：
-
-- 该包基于 `PyInstaller`，目标机器无需安装 Python
-- 支持双击 `OCR-Rename.exe` 后在终端里拖入文件夹
-- 也支持把文件夹直接拖到 `OCR-Rename.exe` 上运行
-- 如果无参数启动，会进入交互提示模式
-- 构建脚本会尝试打包本机安装的 `Tesseract`，从而避免目标机器再额外安装 OCR 依赖
-- `PyInstaller` 官方不支持从 macOS 直接产出 Windows exe，所以这一步必须在 Windows 上执行
-- 推送形如 `v<version>` 的 tag 后，GitHub Actions 会自动构建并发布 Windows EXE 到 GitHub Releases
-- GitHub Actions 工作流文件是：
-  - `.github/workflows/build-windows-exe.yml`
-  - `.github/workflows/release-windows-exe.yml`
-- CI 中会自动跳过 `Release\build_windows_exe.bat` 末尾的 `pause`
-
-每个离线包包含：
-
-- 启动脚本
-- 本地安装脚本
-- 运行所需源码和 `tessdata/`
-- `input/`
-- `USAGE.txt`
-- `SCRIPT_GUIDE.txt`
-- `PROJECT_GUIDE.md`
-- `VERSION.txt`
-- `wheels/` 离线依赖包
-
-## 平台要求
-
-- Windows 包：需要 `Python 3.10 x64`
-- macOS 包：需要 `Python 3.10`
-- macOS 离线 wheels 按构建机架构生成；如果你要给另一种 Mac 架构分发，需要在对应架构上重构一次 Release 包
-
-这是当前离线依赖打包方案的约束。
-
-## CLI 安装
-
-如果你是开发者或想手动安装 CLI，仍然可以使用：
-
-Mac / Linux:
-
-```bash
-./setup.sh
-```
-
-Windows:
-
-```bat
-setup.bat
-```
-
-或者手动安装：
-
-```bash
-python -m pip install -e .
-```
-
-## CLI 使用
 
 扫描指定目录：
 
 ```bash
-ocr-rename scan /path/to/images
+python -m src scan /path/to/invoices
 ```
 
-预览模式：
+也可以省略 `scan`：
 
 ```bash
-ocr-rename scan /path/to/images --dry-run
+python -m src /path/to/invoices
 ```
 
-也支持省略 `scan`，直接写目录：
+指定输出文件名：
 
 ```bash
-ocr-rename /path/to/images
+python -m src scan /path/to/invoices --output invoices.csv
 ```
 
-## CLI 命令
+如果 `--output` 是相对路径，会写入发票图片目录内。默认输出为：
+
+```text
+/path/to/invoices/invoice_results.csv
+```
+
+安装为 CLI 后可使用：
 
 ```bash
-ocr-rename scan DIR [--dry-run]
+invoice-qr scan /path/to/invoices
+invoice-qr-scanner scan /path/to/invoices
 ```
 
-| 参数 | 说明 |
-|------|------|
-| `DIR` | 要处理的图片目录；省略时默认 `./input` |
-| `--dry-run` | 仅预览结果，不执行重命名 |
+## CSV 字段
 
-## 识别流程
+生成的 CSV 使用 `utf-8-sig` 编码，方便 Excel 直接打开。当前只输出 4 列：
 
-1. 第一轮快扫：全图扫描 + 半图补扫
-2. 第二轮深扫：二维码增强扫描
-3. OCR 兜底：提取可能的数字单号
-4. 命中后重命名，未命中则保持原名
+| 字段 | 说明 |
+|---|---|
+| `发票名称` | 发票图片文件名 |
+| `开票日期` | 格式化后的开票日期 |
+| `发票号码` | 发票号码 |
+| `开票金额` | 发票金额 |
+
+## 发票二维码解析格式
+
+优先支持常见格式：
+
+```text
+01,发票类型,发票代码,发票号码,金额,开票日期,校验码,...
+```
+
+也支持新版电子发票/数电票常见格式，例如：
+
+```text
+01,31,,26322000005399718286,38998.00,20260702,,3F32
+```
+
+其中发票代码和校验码为空；CSV 只会输出图片文件名、开票日期、发票号码、开票金额。
+
+如果二维码识别失败、图片损坏或二维码格式未知，CSV 仍会输出该图片文件名，开票日期、发票号码、开票金额留空。
 
 ## 项目结构
 
 ```text
 003_HD/
-├── input/
+├── 01_invoice/        # 默认发票图片目录
+├── doc/               # 项目文档与变更记录
 ├── start.bat
 ├── start.command
 ├── setup.bat
-├── setup.command
-├── run.bat
-├── run.command
-├── install.sh
-├── install.ps1
+├── setup.sh
+├── 启动命令说明.txt
 ├── pyproject.toml
 ├── src/
-│   ├── __main__.py
-│   ├── pipeline.py
-│   ├── barcode.py
-│   ├── qrcode_scan.py
-│   ├── ocr.py
+│   ├── __main__.py      # CLI 入口
+│   ├── pipeline.py      # 批量扫描、解析、CSV 导出
+│   ├── qrcode_scan.py   # 二维码识别与增强扫描
 │   ├── config.py
 │   ├── models.py
 │   └── utils.py
-├── tests/
-├── tessdata/
-├── run.sh
-├── setup.sh
-└── requirements.txt
+└── tests/
+```
+
+启动脚本说明：
+
+- `start.bat` / `start.command`：日常启动入口，自动准备环境并扫描 `01_invoice/`
+- `setup.bat` / `setup.sh`：环境初始化脚本，由 `start.*` 自动调用，通常不需要手动运行
+- `启动命令说明.txt`：解释 4 个根目录启动命令的区别
+
+更多项目说明见 [`doc/项目指南.md`](doc/项目指南.md)，项目变更记录见 [`doc/CHANGELOG.md`](doc/CHANGELOG.md)。
+
+## 开发验证
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
 ```

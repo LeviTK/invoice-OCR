@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""票据二维码/条形码识别工具 CLI。"""
+"""发票二维码批量识别工具 CLI。"""
 from __future__ import annotations
 
 import argparse
@@ -12,25 +12,25 @@ from .config import setup_platform
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="ocr-rename",
-        description="对指定目录中的票据图片执行扫描识别并原地重命名",
+        prog="invoice-qr-scanner",
+        description="批量识别发票图片中的二维码，并在图片目录生成 CSV 结果文件",
     )
     sub = parser.add_subparsers(dest="command")
 
     scan = sub.add_parser(
         "scan",
-        help="扫描目录中的图片并原地重命名",
+        help="扫描发票图片目录并生成 CSV",
     )
     scan.add_argument(
         "directory",
         nargs="?",
         default=None,
-        help="图片目录路径（默认: ./input）",
+        help="发票图片目录路径（默认: ./01_invoice）",
     )
     scan.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="预览结果，不执行文件操作",
+        "--output",
+        default=None,
+        help="CSV 输出文件名或路径（默认: 发票图片目录/invoice_results.csv）",
     )
     return parser
 
@@ -42,8 +42,8 @@ def _coerce_argv(argv: Sequence[str] | None) -> tuple[list[str], bool]:
             return args, False
         return ["scan", *args], False
 
-    print("请把要处理的图片文件夹拖到这个窗口，然后按回车。")
-    print("直接回车则使用项目内默认 input/ 目录。")
+    print("请把发票图片文件夹拖到这个窗口，然后按回车。")
+    print("直接回车则使用项目内默认 01_invoice/ 目录。")
     try:
         raw = input("> ").strip()
     except EOFError:
@@ -58,7 +58,7 @@ def _pause_before_exit() -> None:
         return
     if not getattr(sys, "frozen", False):
         return
-    if os.environ.get("OCR_RENAME_NO_PAUSE") == "1":
+    if os.environ.get("INVOICE_QR_NO_PAUSE") == "1":
         return
     try:
         input("\n处理结束，按回车退出...")

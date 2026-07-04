@@ -1,0 +1,36 @@
+这个项目保留 4 个根目录启动命令，是因为 Windows 和 macOS/Linux 的脚本格式不同，并且“日常运行”和“环境安装”是两件事。
+
+1. start.bat
+   - Windows 日常运行入口。
+   - 双击它即可扫描 01_invoice 文件夹里的发票图片。
+   - 如果本地环境 .venv 不存在，它会自动调用 setup.bat 先安装环境。
+
+2. start.command
+   - macOS 日常运行入口。
+   - 双击它即可扫描 01_invoice 文件夹里的发票图片。
+   - 如果本地环境 .venv 不存在，它会自动调用 setup.sh 先安装环境。
+
+3. setup.bat
+   - Windows 环境安装命令。
+   - 负责创建 .venv 虚拟环境，并根据 pyproject.toml 安装项目依赖。
+   - 通常不用手动运行；start.bat 会在需要时自动调用它。
+
+4. setup.sh
+   - macOS/Linux 环境安装命令。
+   - 负责创建 .venv 虚拟环境，并根据 pyproject.toml 安装项目依赖。
+   - macOS 下还会尝试用 Homebrew 安装 zbar 系统依赖。
+   - 通常不用手动运行；start.command 会在需要时自动调用它。
+
+简单理解：
+
+- 平时只需要用 start.bat 或 start.command。
+- Windows 用 .bat。
+- macOS 用 .command。
+- setup.bat 和 setup.sh 是给 start.* 自动调用的安装脚本，不是日常入口。
+
+为什么不只保留一个启动命令？
+
+- Windows 不能直接双击运行 .sh。
+- macOS 双击 .bat 没有意义。
+- 安装环境和扫描发票分开，可以避免每次运行都重复安装依赖。
+- 所以保留两组：一组用于日常运行，一组用于首次安装或环境修复。

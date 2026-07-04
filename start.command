@@ -2,11 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-INPUT_DIR="$(pwd)/input"
+INPUT_DIR="$(pwd)/01_invoice"
 mkdir -p "$INPUT_DIR"
 
 if [ ! -x ".venv/bin/python" ]; then
-    echo "[1/3] First run detected, bootstrapping local environment..."
+    echo "[1/3] Preparing local environment..."
     bash ./setup.sh || {
         echo
         echo "[ERROR] Environment setup failed."
@@ -18,7 +18,7 @@ if [ ! -x ".venv/bin/python" ]; then
 fi
 
 echo
-echo "[2/3] Processing folder: $INPUT_DIR"
+echo "[2/3] Scanning invoice folder: $INPUT_DIR"
 set +e
 ./.venv/bin/python -m src scan "$INPUT_DIR"
 status=$?
@@ -26,7 +26,7 @@ set -e
 
 echo
 if [ "$status" -eq 0 ]; then
-    echo "[3/3] Done. Check the input folder for renamed files."
+    echo "[3/3] Done. Check: $INPUT_DIR/invoice_results.csv"
 else
     echo "[3/3] Failed with exit code: $status"
 fi

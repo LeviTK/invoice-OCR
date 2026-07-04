@@ -1,5 +1,0 @@
-pillow
-opencv-python
-numpy
-pyzbar
-zxing-cpp

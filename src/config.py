@@ -22,7 +22,6 @@ def _prepend_path(path: Path) -> None:
 
 
 ROOT = _root_dir()
-TESSDATA_DIR = ROOT / "tessdata"
 
 
 def setup_platform() -> None:
@@ -39,14 +38,6 @@ def setup_platform() -> None:
             except AttributeError:
                 pass
             _prepend_path(dll_dir)
-
-        tesseract_dir = ROOT / "tesseract"
-        if tesseract_dir.is_dir():
-            _prepend_path(tesseract_dir)
-
-    # 设置 Tesseract tessdata 路径（使用项目自带训练数据）
-    if TESSDATA_DIR.is_dir():
-        os.environ.setdefault("TESSDATA_PREFIX", str(TESSDATA_DIR))
 
 
 def _add_mac_library_paths() -> None:

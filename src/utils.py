@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import re
 import threading
 
 import cv2
@@ -37,15 +36,6 @@ def rotate_pil(img: Image.Image, rotation: int) -> Image.Image:
 
 def normalize_value(text: str) -> str:
     return text.strip().replace(" ", "").replace("\n", "")
-
-
-def normalize_numeric_value(text: str) -> str:
-    value = normalize_value(text)
-    for pattern in (r"4920\d{6}", r"49\d{8}"):
-        match = re.search(pattern, value)
-        if match:
-            return match.group(0)
-    return ""
 
 
 @contextlib.contextmanager

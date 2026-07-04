@@ -1,5 +1,5 @@
-"""Package metadata for OCR Rename."""
+"""Package metadata for Invoice QR Scanner."""
 
-__version__ = "3.6.3"
+__version__ = "0.1.0"
 
 __all__ = ["__version__"]

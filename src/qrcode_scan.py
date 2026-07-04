@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 from .models import DecodeHit
-from .utils import normalize_numeric_value, pil_to_bgr, suppress_stderr_fd2
+from .utils import normalize_value, pil_to_bgr, suppress_stderr_fd2
 
 try:
     import zxingcpp  # type: ignore
@@ -82,13 +82,15 @@ def _decode_fast(img: np.ndarray) -> Optional[str]:
         try:
             results = zxingcpp.read_barcodes(img, formats=zxingcpp.BarcodeFormat.QRCode)
             if results:
-                return normalize_numeric_value(results[0].text)
+                value = normalize_value(results[0].text)
+                return value or None
         except Exception:
             pass
     try:
         text, pts, _ = _qr_detector.detectAndDecode(img)
         if text:
-            return normalize_numeric_value(text)
+            value = normalize_value(text)
+            return value or None
     except Exception:
         pass
     return None
@@ -102,7 +104,8 @@ def _decode_pyzbar(img: np.ndarray) -> Optional[str]:
         pil = Image.fromarray(img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
         for item in zbar_decode(pil):
             if item.type == "QRCODE":
-                return normalize_numeric_value(item.data.decode("utf-8", errors="ignore"))
+                value = normalize_value(item.data.decode("utf-8", errors="ignore"))
+                return value or None
     return None
 
 

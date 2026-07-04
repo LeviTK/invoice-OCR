@@ -1,4 +1,5 @@
 .DS_Store
+.github/
 .factory/
 .venv/
 __pycache__/
@@ -10,22 +11,11 @@ dist/
 *.db-shm
 *.db-wal
 
-001-Pic/
-003_FaYunDan/
-识别正确/
-未识别/
-待处理图片/*
-!待处理图片/.gitkeep
-!待处理图片/请把图片放到这里.txt
-input/*
-!input/.gitkeep
-!input/PUT_IMAGES_HERE.txt
+01_invoice/*
+!01_invoice/.gitkeep
+invoice_results.csv
+**/invoice_results.csv
 
-**/.scan_log.json
-upload_archive.json
-Release/build/
-Release/dist/
-Release/__pycache__/
+Release/
 src/__pycache__/
 tests/__pycache__/
-待处理图片/
