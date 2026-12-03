@@ -110,7 +110,27 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(result.raw, "hello")
         self.assertIn("不是已知发票格式", result.error)
 
-    def test_process_one_scans_invoice_qr_without_renaming(self) -> None:
+    def test_renamed_invoice_name_uses_three_digits_then_four_digits(self) -> None:
+        self.assertEqual(pipeline._renamed_invoice_name(1, ".jpg"), "001.jpg")
+        self.assertEqual(pipeline._renamed_invoice_name(999, ".jpg"), "999.jpg")
+        self.assertEqual(pipeline._renamed_invoice_name(1000, ".jpg"), "0001.jpg")
+        self.assertEqual(pipeline._renamed_invoice_name(1001, ".jpg"), "0002.jpg")
+
+    def test_rename_images_in_order_sorts_a_to_z_and_renames_safely(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src_dir = Path(tmp)
+            Image.new("RGB", (100, 100), "white").save(src_dir / "b.JPG")
+            Image.new("RGB", (100, 100), "white").save(src_dir / "A.png")
+            Image.new("RGB", (100, 100), "white").save(src_dir / "001.jpg")
+
+            renamed = pipeline._rename_images_in_order(list(src_dir.iterdir()))
+
+            self.assertEqual([path.name for path in renamed], ["001.jpg", "002.png", "003.jpg"])
+            self.assertTrue((src_dir / "001.jpg").exists())
+            self.assertTrue((src_dir / "002.png").exists())
+            self.assertTrue((src_dir / "003.jpg").exists())
+
+    def test_process_one_scans_invoice_qr(self) -> None:
         original_qr = pipeline.scan_qr
 
         def fake_qr(img, rotation, deep=False):
@@ -133,7 +153,7 @@ class PipelineTest(unittest.TestCase):
 
     def test_run_batch_writes_csv_for_all_images(self) -> None:
         def fake_process_one_timed(src, progress=None):
-            if src.name == "a.jpg":
+            if src.name == "001.jpg":
                 result = pipeline.InvoiceQrResult(
                     file=src.name,
                     status="ok",
@@ -147,7 +167,7 @@ class PipelineTest(unittest.TestCase):
                     raw="01,04,044032100111,12345678,99.50,20260417,1234567890",
                 )
                 return src, pipeline.ProcessOutcome(status="ok", result=result), 0.1
-            result = pipeline.InvoiceQrResult(file=src.name, status="fail", error="未识别到二维码")
+            result = pipeline.InvoiceQrResult(file=src.name, status="fail", error="识别失败，无二维码")
             return src, pipeline.ProcessOutcome(status="fail", result=result, error_note=result.error), 0.1
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,19 +183,23 @@ class PipelineTest(unittest.TestCase):
             csv_path = src_dir / "invoice_results.csv"
             self.assertEqual(code, 0)
             self.assertTrue(csv_path.exists())
-            self.assertTrue((src_dir / "a.jpg").exists())
-            self.assertTrue((src_dir / "b.jpg").exists())
+            self.assertFalse((src_dir / "a.jpg").exists())
+            self.assertFalse((src_dir / "b.jpg").exists())
+            self.assertTrue((src_dir / "001.jpg").exists())
+            self.assertTrue((src_dir / "002.jpg").exists())
 
             with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
                 rows = list(csv.DictReader(f))
 
             self.assertEqual(len(rows), 2)
-            self.assertEqual(list(rows[0].keys()), ["发票名称", "开票日期", "发票号码", "开票金额"])
-            self.assertEqual(rows[0]["发票名称"], "a.jpg")
+            self.assertEqual(list(rows[0].keys()), ["发票名称", "识别结果", "开票日期", "发票号码", "开票金额"])
+            self.assertEqual(rows[0]["发票名称"], "001.jpg")
+            self.assertEqual(rows[0]["识别结果"], "识别成功")
             self.assertEqual(rows[0]["开票日期"], "2026-04-17")
             self.assertEqual(rows[0]["发票号码"], "12345678")
             self.assertEqual(rows[0]["开票金额"], "99.50")
-            self.assertEqual(rows[1]["发票名称"], "b.jpg")
+            self.assertEqual(rows[1]["发票名称"], "002.jpg")
+            self.assertEqual(rows[1]["识别结果"], "识别失败，无二维码")
             self.assertEqual(rows[1]["开票日期"], "")
             self.assertEqual(rows[1]["发票号码"], "")
             self.assertEqual(rows[1]["开票金额"], "")

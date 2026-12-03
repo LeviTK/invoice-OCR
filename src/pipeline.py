@@ -19,6 +19,7 @@ from .utils import rotate_pil
 _ROOT = Path(__file__).resolve().parent.parent
 _DEFAULT_INPUT = _ROOT / "01_invoice"
 _DEFAULT_OUTPUT_NAME = "invoice_results.csv"
+_NO_QR_MESSAGE = "识别失败，无二维码"
 
 ProgressCallback = Callable[[Path, int, int, str], None]
 
@@ -78,6 +79,47 @@ def _resolve_output_path(input_dir: Path, args: argparse.Namespace) -> Path:
     if not path.is_absolute():
         path = input_dir / path
     return path
+
+
+def _image_sort_key(path: Path) -> tuple[str, str]:
+    return (path.name.casefold(), path.name)
+
+
+def _renamed_invoice_name(index: int, suffix: str) -> str:
+    if index <= 999:
+        return f"{index:03d}{suffix}"
+    return f"{index - 999:04d}{suffix}"
+
+
+def _rename_images_in_order(images: List[Path]) -> List[Path]:
+    sorted_images = sorted(images, key=_image_sort_key)
+    planned = [
+        (src, src.with_name(_renamed_invoice_name(index, src.suffix.lower())))
+        for index, src in enumerate(sorted_images, 1)
+    ]
+    token = f"{int(time.time() * 1000)}"
+    staged = []
+    for index, (src, target) in enumerate(planned, 1):
+        temp = src.with_name(f".invoice_rename_tmp_{token}_{index}{src.suffix.lower()}")
+        src.rename(temp)
+        staged.append((temp, target))
+    renamed = []
+    for temp, target in staged:
+        temp.rename(target)
+        renamed.append(target)
+    return renamed
+
+
+def _result_message(row: InvoiceQrResult) -> str:
+    if row.status == "ok":
+        return "识别成功"
+    if row.status == "fail" and row.error == _NO_QR_MESSAGE:
+        return _NO_QR_MESSAGE
+    if row.error:
+        return f"识别失败，{row.error}"
+    if row.status == "unparsed":
+        return "识别失败，二维码格式未知"
+    return "识别失败"
 
 
 def _scan_qr_text(img: Image.Image, deep: bool) -> str:
@@ -174,7 +216,7 @@ def process_one(src: Path, progress: ProgressCallback | None = None) -> ProcessO
         qr_text = _scan_qr_text(base, deep=True)
 
     if not qr_text:
-        result = InvoiceQrResult(file=src.name, status="fail", error="未识别到二维码")
+        result = InvoiceQrResult(file=src.name, status="fail", error=_NO_QR_MESSAGE)
         return ProcessOutcome(status="fail", result=result, error_note=result.error)
 
     result = _parse_invoice_qr(qr_text, src.name)
@@ -201,11 +243,12 @@ def _process_one_timed(
 def _write_csv(path: Path, rows: List[InvoiceQrResult]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["发票名称", "开票日期", "发票号码", "开票金额"])
+        writer = csv.DictWriter(f, fieldnames=["发票名称", "识别结果", "开票日期", "发票号码", "开票金额"])
         writer.writeheader()
         for row in rows:
             writer.writerow({
                 "发票名称": row.file,
+                "识别结果": _result_message(row),
                 "开票日期": row.invoice_date_formatted or row.invoice_date,
                 "发票号码": row.invoice_number,
                 "开票金额": row.amount,
@@ -268,6 +311,7 @@ def run_batch(args: argparse.Namespace) -> int:
         print(f"📂 {input_dir.name}/ 中没有待识别发票图片")
         return 0
 
+    images = _rename_images_in_order(images)
     output_path = _resolve_output_path(input_dir, args)
     _run_batch_export(images, output_path)
     return 0
